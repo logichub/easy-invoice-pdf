@@ -79,13 +79,13 @@ export async function GET(req: NextRequest) {
       ? INVOICE_DEFAULT_NUMBER_VALUE?.replace(/\//g, "-")
       : dayjs().format("MM-YYYY"); // Fallback to current month and year if no invoice number
 
-    const ATTACHMENTS: Attachment[] = [
+    const ATTACHMENTS = [
       {
         filename: `invoice-${formattedInvoiceNumber}.pdf`,
         content: invoicePdfBuffer,
         contentType: "application/pdf",
       },
-    ];
+    ] satisfies Attachment[];
 
     if (!ATTACHMENTS.length) {
       return NextResponse.json(
@@ -110,7 +110,8 @@ export async function GET(req: NextRequest) {
 
     // *___________UPLOAD INVOICES TO GOOGLE DRIVE (OPTIONAL)___________*
 
-    let folderToUploadInvoices: { id: string; webViewLink?: string } | null = null;
+    let folderToUploadInvoices: { id: string; webViewLink?: string } | null =
+      null;
     let googleDriveFolderPath: string | null = null;
 
     if (
@@ -144,7 +145,8 @@ export async function GET(req: NextRequest) {
 
       const uploadResults = await Promise.allSettled(uploadPromises);
       const failedUploads = uploadResults.filter(
-        (result): result is PromiseRejectedResult => result.status === "rejected",
+        (result): result is PromiseRejectedResult =>
+          result.status === "rejected",
       );
 
       if (failedUploads.length > 0) {
@@ -155,7 +157,8 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json(
           {
-            error: "[generate-invoice] Failed to upload invoices to Google Drive",
+            error:
+              "[generate-invoice] Failed to upload invoices to Google Drive",
           },
           { status: 500 },
         );

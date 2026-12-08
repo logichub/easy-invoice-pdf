@@ -11,21 +11,36 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Attachment } from "resend";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
+const requestBodySchema = z.object({
+  invoiceData: invoiceSchema,
+  recipientEmail: z.string().trim().email().optional().or(z.literal("")),
+});
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { invoiceData, recipientEmail } = body;
+    const body: unknown = await req.json();
+    const parsedBody = requestBodySchema.safeParse(body);
 
-    const validatedData = invoiceSchema.parse(invoiceData);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { error: "Invalid invoice data or recipient email" },
+        { status: 400 },
+      );
+    }
+
+    const { invoiceData: validatedData, recipientEmail } = parsedBody.data;
 
     const template =
-      validatedData.template === "stripe"
-        ? <StripeInvoicePdfTemplateForServer invoiceData={validatedData} />
-        : <InvoicePdfTemplateToRenderOnBackend invoiceData={validatedData} />;
+      validatedData.template === "stripe" ? (
+        <StripeInvoicePdfTemplateForServer invoiceData={validatedData} />
+      ) : (
+        <InvoicePdfTemplateToRenderOnBackend invoiceData={validatedData} />
+      );
 
     const pdfBuffer = await renderToBuffer(template);
 
@@ -39,7 +54,10 @@ export async function POST(req: NextRequest) {
       contentType: "application/pdf",
     };
 
-    const to = recipientEmail || validatedData.buyer.email || env.INVOICE_EMAIL_RECIPIENT;
+    const to =
+      recipientEmail ||
+      validatedData.buyer.email ||
+      env.INVOICE_EMAIL_RECIPIENT;
 
     if (!to) {
       return NextResponse.json(

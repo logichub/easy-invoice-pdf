@@ -35,11 +35,21 @@ export async function initializeGoogleDrive() {
     return cachedDrive;
   }
 
-  const googlePrivateKey = env.GOOGLE_DRIVE_PRIVATE_KEY.replace(/\\n/g, "\n");
+  const clientEmail = env.GOOGLE_DRIVE_CLIENT_EMAIL;
+  const privateKey = env.GOOGLE_DRIVE_PRIVATE_KEY;
+
+  // These are optional in env.ts; callers should only reach here when they are set.
+  if (!clientEmail || !privateKey) {
+    throw new Error(
+      "[google-drive] GOOGLE_DRIVE_CLIENT_EMAIL and GOOGLE_DRIVE_PRIVATE_KEY must be set",
+    );
+  }
+
+  const googlePrivateKey = privateKey.replace(/\\n/g, "\n");
 
   const auth = new google.auth.GoogleAuth({
     credentials: {
-      client_email: env.GOOGLE_DRIVE_CLIENT_EMAIL,
+      client_email: clientEmail,
       private_key: googlePrivateKey,
     },
     scopes: ["https://www.googleapis.com/auth/drive"],

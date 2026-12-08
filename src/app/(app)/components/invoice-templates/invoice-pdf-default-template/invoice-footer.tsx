@@ -1,7 +1,6 @@
 import { type InvoiceData } from "@/app/schema";
 import { INVOICE_PDF_TRANSLATIONS } from "@/app/(app)/pdf-i18n-translations/pdf-translations";
-import { PROD_WEBSITE_URL } from "@/config";
-import { Link, Text, View } from "@react-pdf/renderer/lib/react-pdf.browser";
+import { Text, View } from "@react-pdf/renderer/lib/react-pdf.browser";
 import dayjs from "dayjs";
 import { formatCurrency } from "../../../utils/format-currency";
 import type { PDF_DEFAULT_TEMPLATE_STYLES } from ".";

@@ -12,10 +12,20 @@ export async function sendTelegramMessage({
   message,
   files,
 }: SendMessageOptions) {
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  const chatId = env.TELEGRAM_CHAT_ID;
+
+  // These are optional in env.ts; callers should only reach here when they are set.
+  if (!botToken || !chatId) {
+    throw new Error(
+      "[telegram] TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set",
+    );
+  }
+
   try {
     // Send text message
     const textResponse = await fetch(
-      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
       {
         method: "POST",
         headers: {
@@ -25,7 +35,7 @@ export async function sendTelegramMessage({
           Expires: "0",
         },
         body: JSON.stringify({
-          chat_id: env.TELEGRAM_CHAT_ID,
+          chat_id: chatId,
           text: message,
           parse_mode: "Markdown",
         }),
@@ -43,7 +53,7 @@ export async function sendTelegramMessage({
     if (files?.length) {
       for (const file of files) {
         const formData = new FormData();
-        formData.append("chat_id", env.TELEGRAM_CHAT_ID);
+        formData.append("chat_id", chatId);
         formData.append(
           "document",
           new Blob([file.buffer as unknown as BlobPart]),
@@ -51,7 +61,7 @@ export async function sendTelegramMessage({
         );
 
         const fileResponse = await fetch(
-          `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`,
+          `https://api.telegram.org/bot${botToken}/sendDocument`,
           {
             method: "POST",
             headers: {
