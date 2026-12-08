@@ -60,7 +60,7 @@ export function InvoiceHistoryPanel({
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" />
             </div>
           ) : records.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+            <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3 text-center">
               <ClockIcon className="size-10 opacity-30" />
               <div>
                 <p className="text-sm font-medium">No saved invoices</p>
@@ -71,7 +71,7 @@ export function InvoiceHistoryPanel({
               </div>
             </div>
           ) : (
-            <ul className="flex-1 overflow-y-auto divide-y divide-gray-100">
+            <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto">
               {[...records].reverse().map((record) => (
                 <li
                   key={record.id}
@@ -81,7 +81,7 @@ export function InvoiceHistoryPanel({
                     <p className="truncate text-sm font-medium">
                       {record.label}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       {dayjs(record.savedAt).format("MMM D, YYYY [at] HH:mm")}
                     </p>
                   </div>

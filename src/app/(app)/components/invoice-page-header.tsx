@@ -21,7 +21,14 @@ import { ProjectLogoDescription } from "@/components/project-logo-description";
 import { GITHUB_URL, VIDEO_DEMO_URL } from "@/config";
 import { umamiTrackEvent } from "@/lib/umami-analytics-track-event";
 import { cn } from "@/lib/utils";
-import { AlertCircleIcon, ClockIcon, HeartIcon, LinkIcon, MailIcon, SaveIcon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  ClockIcon,
+  HeartIcon,
+  LinkIcon,
+  MailIcon,
+  SaveIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { InvoicePDFDownloadLink } from "@/app/(app)/components/invoice-pdf-download-link";
 

@@ -24,7 +24,10 @@ async function readHistoryFile(): Promise<InvoiceHistoryRecord[]> {
     const parsed: unknown = JSON.parse(raw);
     const result = historyFileSchema.safeParse(parsed);
     if (!result.success) {
-      console.error("[invoice-history] Corrupted history file, resetting:", result.error);
+      console.error(
+        "[invoice-history] Corrupted history file, resetting:",
+        result.error,
+      );
       return [];
     }
     return result.data;
@@ -37,7 +40,9 @@ async function readHistoryFile(): Promise<InvoiceHistoryRecord[]> {
   }
 }
 
-async function writeHistoryFile(records: InvoiceHistoryRecord[]): Promise<void> {
+async function writeHistoryFile(
+  records: InvoiceHistoryRecord[],
+): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(DATA_FILE, JSON.stringify(records, null, 2), "utf-8");
 }
@@ -48,7 +53,10 @@ export async function GET() {
     return NextResponse.json(records);
   } catch (error) {
     console.error("[invoice-history] GET error:", error);
-    return NextResponse.json({ error: "Failed to read invoice history" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to read invoice history" },
+      { status: 500 },
+    );
   }
 }
 
@@ -62,6 +70,9 @@ export async function POST(req: Request) {
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
     console.error("[invoice-history] POST error:", error);
-    return NextResponse.json({ error: "Failed to save invoice to history" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to save invoice to history" },
+      { status: 500 },
+    );
   }
 }

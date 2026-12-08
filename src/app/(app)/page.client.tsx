@@ -521,7 +521,10 @@ export function AppPageClient({
   const handleLoadFromHistory = (invoiceData: InvoiceData) => {
     handleInvoiceDataChange(invoiceData);
     // Explicitly sync localStorage since the debounced form watch won't fire for external loads
-    localStorage.setItem(PDF_DATA_LOCAL_STORAGE_KEY, JSON.stringify(invoiceData));
+    localStorage.setItem(
+      PDF_DATA_LOCAL_STORAGE_KEY,
+      JSON.stringify(invoiceData),
+    );
     setHistoryLoadKey((prev) => prev + 1);
   };
 

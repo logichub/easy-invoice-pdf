@@ -99,8 +99,8 @@ _**Add payment QR codes** with any invoice-related information (payment links, U
 <!-- source: .github/screenshots/default-template.png -->
 <!-- source: .github/screenshots/stripe-template.png -->
 
-|                                           Default Invoice Template                                            |                                           Stripe Invoice Template                                           |
-| :-----------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------: |
+|                                                               Default Invoice Template                                                               |                                                               Stripe Invoice Template                                                               |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------: |
 | <img src="https://github.com/user-attachments/assets/7779cd52-e2a9-442a-8ac8-262387319b3e" width="1200" height="960" alt="Default Invoice Template"> | <img src="https://github.com/user-attachments/assets/ee8d5337-89fc-461c-b1c1-2680287df514" width="1200" height="960" alt="Stripe Invoice Template"> |
 
 </div>

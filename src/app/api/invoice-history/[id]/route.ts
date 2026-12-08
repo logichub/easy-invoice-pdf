@@ -50,6 +50,9 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[invoice-history/[id]] DELETE error:", error);
-    return NextResponse.json({ error: "Failed to delete record" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to delete record" },
+      { status: 500 },
+    );
   }
 }
