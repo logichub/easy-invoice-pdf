@@ -1,4 +1,5 @@
 import { invoiceSchema } from "@/app/schema";
+import { rejectUnlessLocalDevServer } from "@/lib/local-dev-only";
 import fs from "fs/promises";
 import { join } from "path";
 import { NextResponse } from "next/server";
@@ -47,7 +48,11 @@ async function writeHistoryFile(
   await fs.writeFile(DATA_FILE, JSON.stringify(records, null, 2), "utf-8");
 }
 
+// The history file holds the user's private invoices: local dev only.
 export async function GET() {
+  const notAllowed = rejectUnlessLocalDevServer();
+  if (notAllowed) return notAllowed;
+
   try {
     const records = await readHistoryFile();
     return NextResponse.json(records);
@@ -61,6 +66,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const notAllowed = rejectUnlessLocalDevServer();
+  if (notAllowed) return notAllowed;
+
   try {
     const body: unknown = await req.json();
     const record = historyRecordSchema.parse(body);

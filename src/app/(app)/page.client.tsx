@@ -85,7 +85,10 @@ export function AppPageClient({
   const { isDesktop, isUADesktop } = useDeviceContext();
   const isMobile = !isDesktop;
 
-  const isLocalhost = !process.env.VERCEL_ENV;
+  // Local-only features (send email, invoice history) are backed by API routes
+  // that return 404 outside `next dev`. NODE_ENV is inlined into the client
+  // bundle by Next.js (VERCEL_ENV is not, so it was always undefined here).
+  const isLocalhost = process.env.NODE_ENV === "development";
 
   /**
    * State for storing the current invoice data.

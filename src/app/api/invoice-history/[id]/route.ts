@@ -3,6 +3,7 @@ import { join } from "path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { invoiceSchema } from "@/app/schema";
+import { rejectUnlessLocalDevServer } from "@/lib/local-dev-only";
 
 const DATA_DIR = join(process.cwd(), "data");
 const DATA_FILE = join(DATA_DIR, "invoice-history.json");
@@ -38,6 +39,10 @@ export async function DELETE(
   _req: Request,
   { params }: { params: { id: string } },
 ) {
+  // The history file holds the user's private invoices: local dev only.
+  const notAllowed = rejectUnlessLocalDevServer();
+  if (notAllowed) return notAllowed;
+
   try {
     const records = await readHistoryFile();
     const filtered = records.filter((r) => r.id !== params.id);

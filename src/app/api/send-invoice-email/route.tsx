@@ -1,5 +1,7 @@
 import { invoiceSchema } from "@/app/schema";
 import { env } from "@/env";
+import { escapeHtml } from "@/lib/escape-html";
+import { rejectUnlessLocalDevServer } from "@/lib/local-dev-only";
 import { resend } from "@/lib/resend";
 import {
   InvoicePdfTemplateToRenderOnBackend,
@@ -22,6 +24,10 @@ const requestBodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // Sends email from the user's Resend domain to any address: local dev only.
+  const notAllowed = rejectUnlessLocalDevServer();
+  if (notAllowed) return notAllowed;
+
   try {
     const body: unknown = await req.json();
     const parsedBody = requestBodySchema.safeParse(body);
@@ -71,9 +77,9 @@ export async function POST(req: NextRequest) {
       to,
       subject: `Invoice ${invoiceNumber}`,
       html: `<p>Hello,</p>
-<p>Please find invoice <strong>${invoiceNumber}</strong> attached.</p>
+<p>Please find invoice <strong>${escapeHtml(invoiceNumber)}</strong> attached.</p>
 <p>Have a nice day!</p>
-<p>Best regards,<br/>${validatedData.seller.name}</p>`,
+<p>Best regards,<br/>${escapeHtml(validatedData.seller.name)}</p>`,
       attachments: [attachment],
     });
 
