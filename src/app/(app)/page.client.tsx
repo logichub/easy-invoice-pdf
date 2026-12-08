@@ -42,6 +42,8 @@ import { useShowRandomCTAToastOnIdle } from "./hooks/use-show-random-cta-toast";
 import { generateQrCodeDataUrl } from "./utils/generate-qr-code-data-url";
 import { handleInvoiceNumberBreakingChange } from "./utils/invoice-number-breaking-change";
 import { InvoicePageHeader } from "@/app/(app)/components/invoice-page-header";
+import { InvoiceHistoryPanel } from "@/app/(app)/components/invoice-history";
+import { useInvoiceHistory } from "@/app/(app)/hooks/use-invoice-history";
 import { Button } from "@/components/ui/button";
 import { haptic } from "@/lib/haptic";
 // TODO: enable later when PRO version is released, this is PRO FEATURE =)
@@ -83,6 +85,8 @@ export function AppPageClient({
   const { isDesktop, isUADesktop } = useDeviceContext();
   const isMobile = !isDesktop;
 
+  const isLocalhost = !process.env.VERCEL_ENV;
+
   /**
    * State for storing the current invoice data.
    *
@@ -110,6 +114,18 @@ export function AppPageClient({
     searchParams.get("data") !== null && !isInvoiceUrlCorrupted;
 
   const [invoiceFormHasErrors, setInvoiceFormHasErrors] = useState(false);
+
+  const [historyLoadKey, setHistoryLoadKey] = useState(0);
+
+  const {
+    records: historyRecords,
+    isLoading: isHistoryLoading,
+    isOpen: isHistoryOpen,
+    setIsOpen: setIsHistoryOpen,
+    fetchHistory,
+    saveToHistory,
+    deleteFromHistory,
+  } = useInvoiceHistory(isMobile);
 
   // Refs to track original URL invoice data
   const originalUrlInvoiceDataRef = useRef<InvoiceData | null>(null);
@@ -495,6 +511,53 @@ export function AppPageClient({
     }
   };
 
+  /** Save the current invoice to the local history file (localhost only) */
+  const handleSaveToHistory = async () => {
+    if (!invoiceDataState) return;
+    await saveToHistory(invoiceDataState);
+  };
+
+  /** Load an invoice from history into the form */
+  const handleLoadFromHistory = (invoiceData: InvoiceData) => {
+    handleInvoiceDataChange(invoiceData);
+    // Explicitly sync localStorage since the debounced form watch won't fire for external loads
+    localStorage.setItem(PDF_DATA_LOCAL_STORAGE_KEY, JSON.stringify(invoiceData));
+    setHistoryLoadKey((prev) => prev + 1);
+  };
+
+  /** Send the current invoice via email */
+  const handleSendEmail = async (recipientEmail: string) => {
+    if (!invoiceDataState) return;
+
+    try {
+      const response = await fetch("/api/send-invoice-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceData: invoiceDataState,
+          recipientEmail,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to send invoice email");
+      }
+
+      toast.success("Invoice sent!", {
+        description: `Invoice emailed to ${recipientEmail}`,
+        position: isMobile ? "top-center" : "bottom-right",
+        duration: 5_000,
+      });
+    } catch (error) {
+      console.error("[handleSendEmail]", error);
+      toast.error("Failed to send invoice", {
+        description: "Please try again.",
+        position: isMobile ? "top-center" : "bottom-right",
+        duration: 5_000,
+      });
+    }
+  };
+
   /** Generate a shareable invoice link */
   const handleShareInvoice = async () => {
     if (!canShareInvoice) {
@@ -702,6 +765,7 @@ export function AppPageClient({
           <InvoicePageHeader
             canShareInvoice={canShareInvoice}
             handleShareInvoice={handleShareInvoice}
+            handleSendEmail={handleSendEmail}
             isDesktop={isDesktop}
             invoiceDataState={invoiceDataState}
             errorWhileGeneratingPdfIsShown={errorWhileGeneratingPdfIsShown}
@@ -711,6 +775,9 @@ export function AppPageClient({
             qrCodeDataUrl={qrCodeDataUrl}
             isMobile={isMobile}
             isSharedInvoice={isViewingSharedInvoice}
+            isLocalhost={isLocalhost}
+            onSaveToHistory={handleSaveToHistory}
+            onOpenHistory={() => setIsHistoryOpen(true)}
           />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <InvoiceClientPage
@@ -725,6 +792,7 @@ export function AppPageClient({
               canShareInvoice={canShareInvoice}
               qrCodeDataUrl={qrCodeDataUrl}
               setInvoiceFormHasErrors={setInvoiceFormHasErrors}
+              formKey={historyLoadKey}
             />
           </div>
         </div>
@@ -789,6 +857,18 @@ export function AppPageClient({
       <div className="fixed right-2 top-2 z-50 duration-500 animate-in fade-in slide-in-from-top-4">
         <GitHubStarCTA githubStarsCount={githubStarsCount} />
       </div>
+
+      {isLocalhost && (
+        <InvoiceHistoryPanel
+          isOpen={isHistoryOpen}
+          onOpenChange={setIsHistoryOpen}
+          records={historyRecords}
+          isLoading={isHistoryLoading}
+          onLoad={handleLoadFromHistory}
+          onDelete={deleteFromHistory}
+          onFetchHistory={fetchHistory}
+        />
+      )}
     </TooltipProvider>
   );
 }

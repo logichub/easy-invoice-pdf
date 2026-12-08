@@ -18,7 +18,6 @@ import type { Attachment } from "resend";
 import {
   ENGLISH_INVOICE_REAL_DATA,
   InvoicePdfTemplateToRenderOnBackend,
-  POLISH_INVOICE_REAL_DATA,
 } from "./render-pdf-on-server";
 
 import { env } from "@/env";
@@ -62,79 +61,31 @@ export async function GET(req: NextRequest) {
     const shouldSendEmail =
       req.nextUrl.searchParams.get("sendEmail") !== "false";
 
-    const GENERATED_ENGLISH_INVOICE_PDF_DOCUMENT = renderToBuffer(
+    const invoicePdfBuffer = await renderToBuffer(
       <InvoicePdfTemplateToRenderOnBackend
         invoiceData={ENGLISH_INVOICE_REAL_DATA}
       />,
     ).catch((err) => {
       console.error(
-        "\n\n_________________________[generate-invoice] Error during `renderToBuffer` for ENGLISH invoice:",
+        "\n\n_________________________[generate-invoice] Error during `renderToBuffer`:",
         err,
       );
 
       throw err;
     });
-
-    const GENERATED_POLISH_INVOICE_PDF_DOCUMENT = renderToBuffer(
-      <InvoicePdfTemplateToRenderOnBackend
-        invoiceData={POLISH_INVOICE_REAL_DATA}
-      />,
-    ).catch((err) => {
-      console.error(
-        "\n\n_________________________[generate-invoice] Error during `renderToBuffer` for POLISH invoice:",
-        err,
-      );
-
-      throw err;
-    });
-
-    const GENERATED_INVOICES =
-      (await Promise.allSettled([
-        GENERATED_ENGLISH_INVOICE_PDF_DOCUMENT.then((buf) => ({
-          language: "en",
-          document: buf,
-        })),
-        GENERATED_POLISH_INVOICE_PDF_DOCUMENT.then((buf) => ({
-          language: "pl",
-          document: buf,
-        })),
-      ]).catch((err) => {
-        console.error(
-          "\n\n_________________________Error during `Promise.allSettled`:",
-          err,
-        );
-      })) || [];
-
-    const fulfilledInvoices = [];
-
-    for (const invoice of GENERATED_INVOICES) {
-      if (invoice.status === "fulfilled") {
-        fulfilledInvoices.push({
-          language: invoice.value.language,
-          document: invoice.value.document,
-        });
-      } else if (invoice.status === "rejected") {
-        console.error(
-          "\n\n_________________________Error in generate-invoice route:",
-          invoice?.reason || "Unknown error",
-        );
-      }
-    }
 
     // // Replace all slashes with dashes (e.g. 01/2025 -> 01-2025)
     const formattedInvoiceNumber = INVOICE_DEFAULT_NUMBER_VALUE
       ? INVOICE_DEFAULT_NUMBER_VALUE?.replace(/\//g, "-")
       : dayjs().format("MM-YYYY"); // Fallback to current month and year if no invoice number
 
-    const ATTACHMENTS = fulfilledInvoices.map((document) => {
-      const fileName = `invoice-${document.language.toUpperCase()}-${formattedInvoiceNumber}.pdf`;
-
-      return {
-        filename: fileName,
-        content: document.document,
+    const ATTACHMENTS: Attachment[] = [
+      {
+        filename: `invoice-${formattedInvoiceNumber}.pdf`,
+        content: invoicePdfBuffer,
         contentType: "application/pdf",
-      } satisfies Attachment;
-    });
+      },
+    ];
 
     if (!ATTACHMENTS.length) {
       return NextResponse.json(
@@ -157,51 +108,58 @@ export async function GET(req: NextRequest) {
 
     const monthAndYear = dayjs().format("MMMM YYYY");
 
-    // *___________UPLOAD INVOICES TO GOOGLE DRIVE___________*
+    // *___________UPLOAD INVOICES TO GOOGLE DRIVE (OPTIONAL)___________*
 
-    // Initialize Google Drive
-    const googleDrive = await initializeGoogleDrive();
+    let folderToUploadInvoices: { id: string; webViewLink?: string } | null = null;
+    let googleDriveFolderPath: string | null = null;
 
-    const currentMonth = dayjs().format("MM");
-    const currentYear = dayjs().format("YYYY");
+    if (
+      env.GOOGLE_DRIVE_CLIENT_EMAIL &&
+      env.GOOGLE_DRIVE_PRIVATE_KEY &&
+      env.GOOGLE_DRIVE_PARENT_FOLDER_ID
+    ) {
+      const googleDrive = await initializeGoogleDrive();
 
-    // Create the month folder (this will automatically create/find the year folder)
-    const result = await createOrFindInvoiceFolder({
-      googleDrive,
-      parentFolderId: env.GOOGLE_DRIVE_PARENT_FOLDER_ID,
-      month: currentMonth,
-      year: currentYear,
-    });
+      const currentMonth = dayjs().format("MM");
+      const currentYear = dayjs().format("YYYY");
 
-    const { folderToUploadInvoices, googleDriveFolderPath } = result;
-
-    // Upload each invoice to Google Drive
-    const uploadPromises = ATTACHMENTS.map((attachment) =>
-      uploadFile({
+      const result = await createOrFindInvoiceFolder({
         googleDrive,
-        fileName: attachment.filename,
-        fileContent: Buffer.from(attachment.content),
-        folderId: folderToUploadInvoices.id,
-      }),
-    );
+        parentFolderId: env.GOOGLE_DRIVE_PARENT_FOLDER_ID,
+        month: currentMonth,
+        year: currentYear,
+      });
 
-    const uploadResults = await Promise.allSettled(uploadPromises);
-    const failedUploads = uploadResults.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+      folderToUploadInvoices = result.folderToUploadInvoices;
+      googleDriveFolderPath = result.googleDriveFolderPath;
 
-    if (failedUploads.length > 0) {
-      console.error(
-        "[generate-invoice] Some files failed to upload to Google Drive:",
-        failedUploads,
+      const uploadPromises = ATTACHMENTS.map((attachment) =>
+        uploadFile({
+          googleDrive,
+          fileName: attachment.filename,
+          fileContent: Buffer.from(attachment.content),
+          folderId: folderToUploadInvoices!.id,
+        }),
       );
 
-      return NextResponse.json(
-        {
-          error: "[generate-invoice] Failed to upload invoices to Google Drive",
-        },
-        { status: 500 },
+      const uploadResults = await Promise.allSettled(uploadPromises);
+      const failedUploads = uploadResults.filter(
+        (result): result is PromiseRejectedResult => result.status === "rejected",
       );
+
+      if (failedUploads.length > 0) {
+        console.error(
+          "[generate-invoice] Some files failed to upload to Google Drive:",
+          failedUploads,
+        );
+
+        return NextResponse.json(
+          {
+            error: "[generate-invoice] Failed to upload invoices to Google Drive",
+          },
+          { status: 500 },
+        );
+      }
     }
 
     const companyEmailLink =
@@ -217,9 +175,16 @@ export async function GET(req: NextRequest) {
     // *___________SEND NOTIFICATIONS___________*
 
     // Send notifications in parallel
-    const notifications: Promise<unknown>[] = [
-      sendTelegramMessage({
-        message: `📝 *Invoices for ${monthAndYear}*
+    const notifications: Promise<unknown>[] = [];
+
+    if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+      const driveInfo = folderToUploadInvoices
+        ? `[View in Google Drive](${folderToUploadInvoices.webViewLink}) path: *${googleDriveFolderPath}*\n\n`
+        : "";
+
+      notifications.push(
+        sendTelegramMessage({
+          message: `📝 *Invoices for ${monthAndYear}*
 
 Invoice No. of: *${invoiceNumberValue}*
 Date: *${dayjs().format("MMMM D, YYYY")}*
@@ -227,25 +192,28 @@ Date: *${dayjs().format("MMMM D, YYYY")}*
 The generated invoices are included in the attachments. Please check them carefully.
 
 [View invoice online](${invoiceUrl})
-[View in Google Drive](${folderToUploadInvoices.webViewLink}) path: *${googleDriveFolderPath}*
-
-*Don't forget to* [send email to company](${companyEmailLink})
+${driveInfo}*Don't forget to* [send email to company](${companyEmailLink})
 
 Have a nice day!
 
 Best regards,
 EasyInvoicePDF.com`,
-        files: ATTACHMENTS.map((attachment) => ({
-          filename: attachment.filename,
-          buffer: Buffer.from(attachment.content),
-        })),
-      }),
-    ];
+          files: ATTACHMENTS.map((attachment) => ({
+            filename: attachment.filename,
+            buffer: Buffer.from(attachment.content),
+          })),
+        }),
+      );
+    }
 
     if (shouldSendEmail) {
+      const driveInfoHtml = folderToUploadInvoices
+        ? `<a href="${folderToUploadInvoices.webViewLink}">View in Google Drive</a> path: <b>${googleDriveFolderPath}</b><br/><br/>`
+        : "";
+
       notifications.push(
         resend.emails.send({
-          from: "Vlad from EasyInvoicePDF.com <vlad@updates.easyinvoicepdf.com>",
+          from: env.RESEND_FROM_EMAIL,
           to: env.INVOICE_EMAIL_RECIPIENT,
           subject: `📝 Invoices for ${monthAndYear}`,
           html: `<p>Hello,</p>
@@ -259,10 +227,7 @@ EasyInvoicePDF.com`,
     <br/>
 
     <a href="${invoiceUrl}">View invoice online</a><br/>
-    <a href="${folderToUploadInvoices.webViewLink}">View in Google Drive</a> path: <b>${googleDriveFolderPath}</b>
-    <br/>
-    <br/>
-
+    ${driveInfoHtml}
     <b>Important:</b> <a href="${companyEmailLink}"><b>Send these invoices via email to the company</b></a> for processing and payment
     <br/>
     <br/>
@@ -290,15 +255,17 @@ EasyInvoicePDF.com`,
       console.error("[generate-invoice] Error in route:", errorMessage);
 
       // Send error to Telegram
-      try {
-        await sendTelegramMessage({
-          message: `🚨 Error in generate-invoice API route\n\n${errorMessage}`,
-        });
-      } catch (telegramError) {
-        console.error(
-          "Failed to send error notification to Telegram:",
-          telegramError,
-        );
+      if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+        try {
+          await sendTelegramMessage({
+            message: `🚨 Error in generate-invoice API route\n\n${errorMessage}`,
+          });
+        } catch (telegramError) {
+          console.error(
+            "Failed to send error notification to Telegram:",
+            telegramError,
+          );
+        }
       }
 
       throw new Error("[generate-invoice] Failed to send notifications", {

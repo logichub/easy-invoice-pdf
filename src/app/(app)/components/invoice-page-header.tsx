@@ -7,9 +7,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { CustomTooltip } from "@/components/ui/tooltip";
 import Link from "next/link";
 
@@ -18,7 +21,7 @@ import { ProjectLogoDescription } from "@/components/project-logo-description";
 import { GITHUB_URL, VIDEO_DEMO_URL } from "@/config";
 import { umamiTrackEvent } from "@/lib/umami-analytics-track-event";
 import { cn } from "@/lib/utils";
-import { AlertCircleIcon, HeartIcon, LinkIcon } from "lucide-react";
+import { AlertCircleIcon, ClockIcon, HeartIcon, LinkIcon, MailIcon, SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { InvoicePDFDownloadLink } from "@/app/(app)/components/invoice-pdf-download-link";
 
@@ -35,6 +38,7 @@ import { InvoicePDFDownloadLink } from "@/app/(app)/components/invoice-pdf-downl
 export function InvoicePageHeader({
   canShareInvoice,
   handleShareInvoice,
+  handleSendEmail,
   isDesktop,
   invoiceDataState,
   errorWhileGeneratingPdfIsShown,
@@ -42,9 +46,13 @@ export function InvoicePageHeader({
   qrCodeDataUrl,
   isMobile,
   isSharedInvoice,
+  isLocalhost,
+  onSaveToHistory,
+  onOpenHistory,
 }: {
   canShareInvoice: boolean;
   handleShareInvoice: () => void;
+  handleSendEmail: (recipientEmail: string) => Promise<void>;
   isDesktop: boolean;
   invoiceDataState: InvoiceData;
   errorWhileGeneratingPdfIsShown: boolean;
@@ -52,7 +60,26 @@ export function InvoicePageHeader({
   qrCodeDataUrl: string;
   isMobile: boolean;
   isSharedInvoice: boolean;
+  isLocalhost: boolean;
+  onSaveToHistory: () => void;
+  onOpenHistory: () => void;
 }) {
+  const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState(
+    invoiceDataState.buyer.email ?? "",
+  );
+  const [isSending, setIsSending] = useState(false);
+
+  const onSendEmail = async () => {
+    setIsSending(true);
+    try {
+      await handleSendEmail(recipientEmail);
+      setIsEmailDialogOpen(false);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   return (
     <div data-testid="header">
       <div className="flex w-full flex-row flex-wrap items-center justify-between lg:flex-nowrap">
@@ -159,6 +186,81 @@ export function InvoicePageHeader({
                   )
                 }
               />
+              <Button
+                variant="outline"
+                className="mx-2 mb-2 w-full lg:mx-0 lg:mb-0 lg:w-auto"
+                onClick={() => {
+                  setRecipientEmail(invoiceDataState.buyer.email ?? "");
+                  setIsEmailDialogOpen(true);
+                }}
+              >
+                <MailIcon className="mr-2 size-4" />
+                Send Email
+              </Button>
+
+              <Dialog
+                open={isEmailDialogOpen}
+                onOpenChange={setIsEmailDialogOpen}
+              >
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Send Invoice via Email</DialogTitle>
+                    <DialogDescription>
+                      The invoice PDF will be generated and sent to the address
+                      below.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-2 py-2">
+                    <Label htmlFor="recipient-email">Recipient email</Label>
+                    <Input
+                      id="recipient-email"
+                      type="email"
+                      placeholder="recipient@example.com"
+                      value={recipientEmail}
+                      onChange={(e) => setRecipientEmail(e.target.value)}
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => setIsEmailDialogOpen(false)}
+                      disabled={isSending}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={onSendEmail}
+                      disabled={isSending || !recipientEmail}
+                    >
+                      {isSending ? "Sending…" : "Send Invoice"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {isLocalhost && (
+                <>
+                  <Button
+                    variant="outline"
+                    className="mx-2 mb-2 w-full lg:mx-0 lg:mb-0 lg:w-auto"
+                    onClick={onSaveToHistory}
+                    title="Save current invoice to local history"
+                  >
+                    <SaveIcon className="mr-2 size-4" />
+                    Save to History
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="mx-2 mb-2 w-full lg:mx-0 lg:mb-0 lg:w-auto"
+                    onClick={onOpenHistory}
+                    title="View saved invoices"
+                  >
+                    <ClockIcon className="mr-2 size-4" />
+                    History
+                  </Button>
+                </>
+              )}
+
               <InvoicePDFDownloadLink
                 invoiceData={invoiceDataState}
                 errorWhileGeneratingPdfIsShown={errorWhileGeneratingPdfIsShown}

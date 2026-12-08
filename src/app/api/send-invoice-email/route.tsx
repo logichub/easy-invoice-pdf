@@ -1,0 +1,71 @@
+import { invoiceSchema } from "@/app/schema";
+import { env } from "@/env";
+import { resend } from "@/lib/resend";
+import {
+  InvoicePdfTemplateToRenderOnBackend,
+  StripeInvoicePdfTemplateForServer,
+} from "@/app/api/generate-invoice/render-pdf-on-server";
+
+// eslint-disable-next-line no-restricted-imports
+import { renderToBuffer } from "@react-pdf/renderer";
+import dayjs from "dayjs";
+import { NextResponse, type NextRequest } from "next/server";
+import type { Attachment } from "resend";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { invoiceData, recipientEmail } = body;
+
+    const validatedData = invoiceSchema.parse(invoiceData);
+
+    const template =
+      validatedData.template === "stripe"
+        ? <StripeInvoicePdfTemplateForServer invoiceData={validatedData} />
+        : <InvoicePdfTemplateToRenderOnBackend invoiceData={validatedData} />;
+
+    const pdfBuffer = await renderToBuffer(template);
+
+    const invoiceNumber =
+      validatedData.invoiceNumberObject?.value ?? dayjs().format("MM-YYYY");
+    const formattedNumber = invoiceNumber.replace(/\//g, "-");
+
+    const attachment: Attachment = {
+      filename: `invoice-${formattedNumber}.pdf`,
+      content: pdfBuffer,
+      contentType: "application/pdf",
+    };
+
+    const to = recipientEmail || validatedData.buyer.email || env.INVOICE_EMAIL_RECIPIENT;
+
+    if (!to) {
+      return NextResponse.json(
+        { error: "No recipient email address provided" },
+        { status: 400 },
+      );
+    }
+
+    await resend.emails.send({
+      from: env.RESEND_FROM_EMAIL,
+      to,
+      subject: `Invoice ${invoiceNumber}`,
+      html: `<p>Hello,</p>
+<p>Please find invoice <strong>${invoiceNumber}</strong> attached.</p>
+<p>Have a nice day!</p>
+<p>Best regards,<br/>${validatedData.seller.name}</p>`,
+      attachments: [attachment],
+    });
+
+    return NextResponse.json({ message: "Invoice sent successfully" });
+  } catch (error) {
+    console.error("[send-invoice-email] Error:", error);
+
+    return NextResponse.json(
+      { error: "Failed to send invoice email" },
+      { status: 500 },
+    );
+  }
+}

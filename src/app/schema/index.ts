@@ -729,7 +729,7 @@ export const invoiceItemSchema = z
 
     name: z
       .string()
-      .max(500, "Item name must not exceed 500 characters")
+      .max(1000, "Item name must not exceed 1000 characters")
       .trim()
       .optional(),
     nameFieldIsVisible: z.boolean().default(true),

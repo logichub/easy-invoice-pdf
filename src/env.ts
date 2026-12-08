@@ -7,12 +7,13 @@ export const env = createEnv({
 
     RESEND_API_KEY: z.string(),
     RESEND_AUDIENCE_ID: z.string(),
+    RESEND_FROM_EMAIL: z.string().email(),
 
     UPSTASH_REDIS_REST_URL: z.string(),
     UPSTASH_REDIS_REST_TOKEN: z.string(),
 
-    TELEGRAM_BOT_TOKEN: z.string(),
-    TELEGRAM_CHAT_ID: z.string(),
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_CHAT_ID: z.string().optional(),
 
     SELLER_NAME: z.string(),
     SELLER_ADDRESS: z.string(),
@@ -30,9 +31,9 @@ export const env = createEnv({
     INVOICE_EMAIL_RECIPIENT: z.string().email(),
     INVOICE_EMAIL_COMPANY_TO: z.string().email(),
 
-    GOOGLE_DRIVE_PARENT_FOLDER_ID: z.string(),
-    GOOGLE_DRIVE_CLIENT_EMAIL: z.string().email(),
-    GOOGLE_DRIVE_PRIVATE_KEY: z.string(),
+    GOOGLE_DRIVE_PARENT_FOLDER_ID: z.string().optional(),
+    GOOGLE_DRIVE_CLIENT_EMAIL: z.string().email().optional(),
+    GOOGLE_DRIVE_PRIVATE_KEY: z.string().optional(),
 
     GITHUB_TOKEN: z.string(),
   },
@@ -47,6 +48,7 @@ export const env = createEnv({
 
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_AUDIENCE_ID: process.env.RESEND_AUDIENCE_ID,
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
 
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,

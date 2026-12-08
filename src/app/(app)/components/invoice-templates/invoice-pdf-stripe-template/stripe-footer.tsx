@@ -38,16 +38,6 @@ export function StripeFooter({
           <Text style={[styles.fontSize8]}>
             {formattedInvoiceTotal} {t.stripe.due} {paymentDueDate}
           </Text>
-          <Text style={[styles.fontSize8]}>·</Text>
-          <Text style={[styles.fontSize8]}>
-            {t.createdWith}{" "}
-            <Link
-              style={[styles.fontSize8, { color: "blue" }]}
-              src={`${PROD_WEBSITE_URL}?ref=pdf`}
-            >
-              https://easyinvoicepdf.com
-            </Link>
-          </Text>
         </View>
         <Text
           style={[styles.fontSize8]}

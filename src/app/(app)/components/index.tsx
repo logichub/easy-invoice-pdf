@@ -129,6 +129,7 @@ export function InvoiceClientPage({
   canShareInvoice,
   qrCodeDataUrl,
   setInvoiceFormHasErrors,
+  formKey,
 }: {
   invoiceDataState: InvoiceData;
   handleInvoiceDataChange: (invoiceData: InvoiceData) => void;
@@ -139,6 +140,7 @@ export function InvoiceClientPage({
   canShareInvoice: boolean;
   qrCodeDataUrl: string;
   setInvoiceFormHasErrors: Dispatch<SetStateAction<boolean>>;
+  formKey?: number;
 }) {
   const appMetadata = getAppMetadata();
 
@@ -187,6 +189,7 @@ export function InvoiceClientPage({
             <TabsContent value={TAB_INVOICE_FORM} className="mt-1">
               <MobileFormScrollContainer className="h-[520px] overflow-auto rounded-lg border-b px-3 shadow-sm">
                 <InvoiceForm
+                  key={formKey}
                   invoiceData={invoiceDataState}
                   handleInvoiceDataChange={handleInvoiceDataChange}
                   isMobile
@@ -292,6 +295,7 @@ export function InvoiceClientPage({
           <div className="col-span-4">
             <div className="h-[620px] overflow-auto border-b px-3 pl-0 shadow-[0_4px_6px_-4px_rgba(0,0,0,0.1)] 2xl:h-[700px]">
               <InvoiceForm
+                key={formKey}
                 invoiceData={invoiceDataState}
                 handleInvoiceDataChange={handleInvoiceDataChange}
                 setInvoiceFormHasErrors={setInvoiceFormHasErrors}
