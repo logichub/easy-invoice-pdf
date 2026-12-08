@@ -55,11 +55,13 @@ export function InvoicePageHeader({
   isSharedInvoice,
   isLocalhost,
   onSaveToHistory,
+  isSavingToHistory,
   onOpenHistory,
 }: {
   canShareInvoice: boolean;
   handleShareInvoice: () => void;
-  handleSendEmail: (recipientEmail: string) => Promise<void>;
+  /** Resolves true when the email was accepted by the server */
+  handleSendEmail: (recipientEmail: string) => Promise<boolean>;
   isDesktop: boolean;
   invoiceDataState: InvoiceData;
   errorWhileGeneratingPdfIsShown: boolean;
@@ -69,6 +71,7 @@ export function InvoicePageHeader({
   isSharedInvoice: boolean;
   isLocalhost: boolean;
   onSaveToHistory: () => void;
+  isSavingToHistory: boolean;
   onOpenHistory: () => void;
 }) {
   const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
@@ -80,8 +83,9 @@ export function InvoicePageHeader({
   const onSendEmail = async () => {
     setIsSending(true);
     try {
-      await handleSendEmail(recipientEmail);
-      setIsEmailDialogOpen(false);
+      const wasSent = await handleSendEmail(recipientEmail);
+      // Keep the dialog open on failure so the address can be fixed and retried
+      if (wasSent) setIsEmailDialogOpen(false);
     } finally {
       setIsSending(false);
     }
@@ -256,10 +260,11 @@ export function InvoicePageHeader({
                     variant="outline"
                     className="mx-2 mb-2 w-full lg:mx-0 lg:mb-0 lg:w-auto"
                     onClick={onSaveToHistory}
+                    disabled={isSavingToHistory}
                     title="Save current invoice to local history"
                   >
                     <SaveIcon className="mr-2 size-4" />
-                    Save to History
+                    {isSavingToHistory ? "Saving…" : "Save to History"}
                   </Button>
                   <Button
                     variant="outline"

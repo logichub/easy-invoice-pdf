@@ -3,13 +3,8 @@ import { env } from "@/env";
 import { escapeHtml } from "@/lib/escape-html";
 import { rejectUnlessLocalDevServer } from "@/lib/local-dev-only";
 import { resend } from "@/lib/resend";
-import {
-  InvoicePdfTemplateToRenderOnBackend,
-  StripeInvoicePdfTemplateForServer,
-} from "@/app/api/generate-invoice/render-pdf-on-server";
+import { renderInvoicePdf } from "./render-invoice-pdf";
 
-// eslint-disable-next-line no-restricted-imports
-import { renderToBuffer } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Attachment } from "resend";
@@ -24,8 +19,8 @@ const requestBodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  // Sends email from the user's Resend domain to any address: local dev only.
-  const notAllowed = rejectUnlessLocalDevServer();
+  // Sends email from the user's Resend domain to any address: local only.
+  const notAllowed = rejectUnlessLocalDevServer(req);
   if (notAllowed) return notAllowed;
 
   try {
@@ -41,18 +36,12 @@ export async function POST(req: NextRequest) {
 
     const { invoiceData: validatedData, recipientEmail } = parsedBody.data;
 
-    const template =
-      validatedData.template === "stripe" ? (
-        <StripeInvoicePdfTemplateForServer invoiceData={validatedData} />
-      ) : (
-        <InvoicePdfTemplateToRenderOnBackend invoiceData={validatedData} />
-      );
-
-    const pdfBuffer = await renderToBuffer(template);
+    const pdfBuffer = await renderInvoicePdf(validatedData);
 
     const invoiceNumber =
       validatedData.invoiceNumberObject?.value ?? dayjs().format("MM-YYYY");
-    const formattedNumber = invoiceNumber.replace(/\//g, "-");
+    // Keep the attachment name to safe characters (e.g. 01/2025 -> 01-2025)
+    const formattedNumber = invoiceNumber.replace(/[^\w.-]+/g, "-");
 
     const attachment: Attachment = {
       filename: `invoice-${formattedNumber}.pdf`,
@@ -72,7 +61,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await resend.emails.send({
+    // Resend does not throw on API/network errors; it resolves with { error }.
+    const { error: resendError } = await resend.emails.send({
       from: env.RESEND_FROM_EMAIL,
       to,
       subject: `Invoice ${invoiceNumber}`,
@@ -82,6 +72,18 @@ export async function POST(req: NextRequest) {
 <p>Best regards,<br/>${escapeHtml(validatedData.seller.name)}</p>`,
       attachments: [attachment],
     });
+
+    if (resendError) {
+      console.error(
+        "[send-invoice-email] Resend rejected the email:",
+        resendError,
+      );
+
+      return NextResponse.json(
+        { error: `Email was not sent: ${resendError.message}` },
+        { status: 502 },
+      );
+    }
 
     return NextResponse.json({ message: "Invoice sent successfully" });
   } catch (error) {

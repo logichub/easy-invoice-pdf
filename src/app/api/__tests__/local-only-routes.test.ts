@@ -66,13 +66,9 @@ vi.mock("@/lib/resend", () => ({
   resend: { emails: { send: sendMock } },
 }));
 
-vi.mock("@react-pdf/renderer", () => ({
-  renderToBuffer: vi.fn(async () => Buffer.from("%PDF-1.4 test")),
-}));
-
-vi.mock("@/app/api/generate-invoice/render-pdf-on-server", () => ({
-  InvoicePdfTemplateToRenderOnBackend: () => null,
-  StripeInvoicePdfTemplateForServer: () => null,
+// PDF rendering (fonts, templates, QR) is not under test here: stub it out
+vi.mock("@/app/api/send-invoice-email/render-invoice-pdf", () => ({
+  renderInvoicePdf: vi.fn(async () => Buffer.from("%PDF-1.4 test")),
 }));
 
 // ---------------------------------------------------------------------------
@@ -168,7 +164,9 @@ describe("development mode (controls)", () => {
   it("GET /api/invoice-history returns 200", async () => {
     seedHistory([makeRecord("rec-1")]);
 
-    const res = await historyGET();
+    const res = await historyGET(
+      new NextRequest("http://localhost:3000/api/invoice-history"),
+    );
 
     expect(res.status).toBe(200);
   });
@@ -193,7 +191,9 @@ describe("production mode: local-only routes are disabled", () => {
   it("[bug 2] GET /api/invoice-history returns 404 and does not read the history file", async () => {
     seedHistory([makeRecord("rec-1")]);
 
-    const res = await historyGET();
+    const res = await historyGET(
+      new NextRequest("http://localhost:3000/api/invoice-history"),
+    );
 
     expect(res.status).toBe(404);
     expect(fsMock.readFile).not.toHaveBeenCalled();

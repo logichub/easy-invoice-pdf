@@ -1,13 +1,26 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+/**
+ * Accepts a bare address ("you@example.com") or the display-name form that
+ * Resend also accepts ("Your Name <you@example.com>").
+ */
+const emailWithOptionalName = z.string().refine(
+  (value) => {
+    const namedMatch = /^[^<>]*<([^<>]+)>$/.exec(value.trim());
+    const address = namedMatch?.[1] ?? value;
+    return z.string().trim().email().safeParse(address).success;
+  },
+  { message: 'Expected "you@example.com" or "Your Name <you@example.com>"' },
+);
+
 export const env = createEnv({
   server: {
     AUTH_TOKEN: z.string(),
 
     RESEND_API_KEY: z.string(),
     RESEND_AUDIENCE_ID: z.string(),
-    RESEND_FROM_EMAIL: z.string().email(),
+    RESEND_FROM_EMAIL: emailWithOptionalName,
 
     UPSTASH_REDIS_REST_URL: z.string(),
     UPSTASH_REDIS_REST_TOKEN: z.string(),

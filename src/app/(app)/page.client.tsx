@@ -123,6 +123,7 @@ export function AppPageClient({
   const {
     records: historyRecords,
     isLoading: isHistoryLoading,
+    isSaving: isSavingToHistory,
     isOpen: isHistoryOpen,
     setIsOpen: setIsHistoryOpen,
     fetchHistory,
@@ -514,9 +515,33 @@ export function AppPageClient({
     }
   };
 
+  /**
+   * invoiceDataState only updates when the form is valid, so while the form has
+   * errors it holds the last valid snapshot, not what the user sees. Block
+   * actions that would silently use that stale data (same guard as sharing).
+   */
+  const showFormHasErrorsToast = (action: string) => {
+    toast.error(`Unable to ${action}`, {
+      id: "local-action-form-errors-toast",
+      duration: 6000,
+      position: isMobile ? "top-center" : "bottom-right",
+      description: (
+        <p className="text-pretty text-xs leading-relaxed text-red-700">
+          Please fix the errors in the invoice form first.
+        </p>
+      ),
+    });
+  };
+
   /** Save the current invoice to the local history file (localhost only) */
   const handleSaveToHistory = async () => {
     if (!invoiceDataState) return;
+
+    if (invoiceFormHasErrors) {
+      showFormHasErrorsToast("Save Invoice");
+      return;
+    }
+
     await saveToHistory(invoiceDataState);
   };
 
@@ -531,9 +556,18 @@ export function AppPageClient({
     setHistoryLoadKey((prev) => prev + 1);
   };
 
-  /** Send the current invoice via email */
-  const handleSendEmail = async (recipientEmail: string) => {
-    if (!invoiceDataState) return;
+  /**
+   * Send the current invoice via email.
+   * Resolves true only when the server confirms the email was accepted, so the
+   * dialog can stay open (with the address intact) on failure.
+   */
+  const handleSendEmail = async (recipientEmail: string): Promise<boolean> => {
+    if (!invoiceDataState) return false;
+
+    if (invoiceFormHasErrors) {
+      showFormHasErrorsToast("Send Invoice");
+      return false;
+    }
 
     try {
       const response = await fetch("/api/send-invoice-email", {
@@ -546,7 +580,18 @@ export function AppPageClient({
       });
 
       if (!response.ok) {
-        throw new Error("Failed to send invoice email");
+        const body: unknown = await response.json().catch(() => null);
+        const serverMessage =
+          body &&
+          typeof body === "object" &&
+          "error" in body &&
+          typeof body.error === "string"
+            ? body.error
+            : null;
+
+        throw new Error(
+          serverMessage ?? `Request failed with status ${response.status}`,
+        );
       }
 
       toast.success("Invoice sent!", {
@@ -554,13 +599,18 @@ export function AppPageClient({
         position: isMobile ? "top-center" : "bottom-right",
         duration: 5_000,
       });
+
+      return true;
     } catch (error) {
       console.error("[handleSendEmail]", error);
       toast.error("Failed to send invoice", {
-        description: "Please try again.",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
         position: isMobile ? "top-center" : "bottom-right",
-        duration: 5_000,
+        duration: 8_000,
       });
+
+      return false;
     }
   };
 
@@ -783,6 +833,7 @@ export function AppPageClient({
             isSharedInvoice={isViewingSharedInvoice}
             isLocalhost={isLocalhost}
             onSaveToHistory={handleSaveToHistory}
+            isSavingToHistory={isSavingToHistory}
             onOpenHistory={() => setIsHistoryOpen(true)}
           />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

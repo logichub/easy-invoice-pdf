@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
-import type { InvoiceHistoryRecord } from "@/app/api/invoice-history/route";
+import type { InvoiceHistoryRecord } from "@/lib/invoice-history-store";
 import type { InvoiceData } from "@/app/schema";
 
 export function useInvoiceHistory(isMobile: boolean) {
   const [records, setRecords] = useState<InvoiceHistoryRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  // Ref (not state) so a fast double-click is blocked before React re-renders
+  const isSavingRef = useRef(false);
 
   const toastPosition = isMobile ? "top-center" : "bottom-right";
 
@@ -32,6 +35,10 @@ export function useInvoiceHistory(isMobile: boolean) {
 
   const saveToHistory = useCallback(
     async (invoiceData: InvoiceData) => {
+      if (isSavingRef.current) return;
+      isSavingRef.current = true;
+      setIsSaving(true);
+
       const invoiceNum = invoiceData.invoiceNumberObject?.value ?? "";
       const buyerName = invoiceData.buyer?.name ?? "";
       const label =
@@ -64,6 +71,9 @@ export function useInvoiceHistory(isMobile: boolean) {
           position: toastPosition,
           duration: 4000,
         });
+      } finally {
+        isSavingRef.current = false;
+        setIsSaving(false);
       }
     },
     [toastPosition],
@@ -95,6 +105,7 @@ export function useInvoiceHistory(isMobile: boolean) {
   return {
     records,
     isLoading,
+    isSaving,
     isOpen,
     setIsOpen,
     fetchHistory,
