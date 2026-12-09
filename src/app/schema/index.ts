@@ -1079,7 +1079,8 @@ export const invoiceItemSchema = z
 
     name: z
       .string()
-      .max(500, "Item name must not exceed 500 characters")
+      // LogicHub: long service descriptions on real invoices exceed 500
+      .max(1000, "Item name must not exceed 1000 characters")
       .trim()
       .optional(),
     nameFieldIsVisible: z.boolean().default(true),

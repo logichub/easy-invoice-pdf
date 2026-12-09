@@ -27,7 +27,7 @@ describe("sample invoice PDF", () => {
   });
 
   it.each(["A4", "LETTER"] as const)(
-    "renders on one %s page with its lines and the footer credit",
+    "renders on one %s page with its lines and no footer credit",
     async (pageSize) => {
       const buffer = await renderInvoicePdfBuffer({
         invoiceData: SAMPLE_INVOICE_PDF_DATA,
@@ -44,7 +44,8 @@ describe("sample invoice PDF", () => {
       expect(text).toContain("Northwind Coffee Co.");
       expect(text).toContain("Website redesign (5 pages)");
       expect(text).toContain("Sales Tax");
-      expect(text).toContain("easyinvoicepdf.com");
+      // LogicHub: the "Created with easyinvoicepdf.com" footer credit is removed
+      expect(text).not.toContain("easyinvoicepdf.com");
     },
   );
 });

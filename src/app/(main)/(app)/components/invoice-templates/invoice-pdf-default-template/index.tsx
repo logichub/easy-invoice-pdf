@@ -208,8 +208,8 @@ export function InvoicePdfTemplate({
   const invoiceNumberValue = invoiceData?.invoiceNumberObject?.value;
 
   const invoiceNumber = `${invoiceNumberLabel} ${invoiceNumberValue}`;
-  const invoiceDocTitle =
-    `${invoiceNumber} | Created with https://easyinvoicepdf.com` as const;
+  // LogicHub: no upstream attribution in the PDF metadata
+  const invoiceDocTitle = invoiceNumber;
 
   return (
     <Document title={invoiceDocTitle}>

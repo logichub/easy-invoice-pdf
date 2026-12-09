@@ -19,7 +19,7 @@
   "author": "Vlad Sazonau (https://vladsazon.com)",
   "scripts": {
     "with-env": "dotenvx run -f .env.local --ignore=MISSING_ENV_FILE --strict --",
-    "dev": "pnpm with-env next dev",
+    "dev": "pnpm with-env next dev -H 127.0.0.1",
     "build": "pnpm with-env next build",
     "start": "pnpm with-env next start",
     "type-check": "pnpm with-env next typegen && tsc --noEmit --diagnostics",

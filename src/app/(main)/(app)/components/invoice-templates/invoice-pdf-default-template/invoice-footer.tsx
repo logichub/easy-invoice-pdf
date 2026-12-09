@@ -1,9 +1,8 @@
-import { Link, Text, View } from "@react-pdf/renderer/lib/react-pdf.browser";
+import { Text, View } from "@react-pdf/renderer/lib/react-pdf.browser";
 import dayjs from "dayjs";
 
 import { INVOICE_PDF_TRANSLATIONS } from "@/app/(main)/(app)/pdf-i18n-translations/pdf-translations";
 import { type InvoiceData, resolveNumberFormatLocale } from "@/app/schema";
-import { PROD_WEBSITE_URL } from "@/config";
 
 import type { PDF_DEFAULT_TEMPLATE_STYLES } from ".";
 import { formatAmount } from "../../../utils/format-amount";
@@ -49,16 +48,6 @@ export function InvoiceFooter({
           <Text style={[styles.fontSize8]}>
             {formattedInvoiceTotal} {invoiceData.currency} {t.stripe.due}{" "}
             {paymentDueDate}
-          </Text>
-          <Text style={[styles.fontSize8]}>·</Text>
-          <Text style={[styles.fontSize8]}>
-            {t.createdWith}{" "}
-            <Link
-              style={[styles.fontSize8, { color: "blue" }]}
-              src={`${PROD_WEBSITE_URL}?ref=pdf`}
-            >
-              https://easyinvoicepdf.com
-            </Link>
           </Text>
         </View>
         <Text

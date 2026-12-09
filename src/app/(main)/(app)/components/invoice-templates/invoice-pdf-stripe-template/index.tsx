@@ -300,8 +300,8 @@ export function StripeInvoicePdfTemplate({
   const invoiceNumberValue = invoiceData?.invoiceNumberObject?.value;
   const invoiceNumber = `${invoiceNumberValue}`;
 
-  const invoiceDocTitle =
-    `Invoice ${invoiceNumber} | Created with https://easyinvoicepdf.com` as const;
+  // LogicHub: no upstream attribution in the PDF metadata
+  const invoiceDocTitle = `Invoice ${invoiceNumber}` as const;
 
   const invoiceTotalChunks = formatCurrencyChunks({
     amount: invoiceData?.total,
