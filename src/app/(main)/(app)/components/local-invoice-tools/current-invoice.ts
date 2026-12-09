@@ -32,21 +32,3 @@ export function getCurrentInvoice({
 
   return parsed.success ? parsed.data : null;
 }
-
-interface IsSameInvoiceOptions {
-  current: InvoiceData;
-  committed: InvoiceData;
-}
-
-/**
- * Whether the committed invoice (which the PDF preview was rendered from) matches the
- * form. Both sides go through the schema so formatting-only differences do not count.
- */
-export function isSameInvoice({ current, committed }: IsSameInvoiceOptions) {
-  const committedParsed = invoiceSchema.safeParse(committed);
-
-  return (
-    committedParsed.success &&
-    JSON.stringify(committedParsed.data) === JSON.stringify(current)
-  );
-}

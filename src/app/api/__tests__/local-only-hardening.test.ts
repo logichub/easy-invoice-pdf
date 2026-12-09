@@ -545,6 +545,11 @@ describe("Bug C2: history file with one record that fails the schema", () => {
     expect(json.map((r) => r.id)).toEqual(["rec-1", "rec-2"]);
   });
 
+  it("[C2] GET reports how many saved records are hidden", async () => {
+    const res = await getHistory();
+    expect(res.headers.get("x-hidden-records")).toBe("1");
+  });
+
   it("[C2] POST returns 201 and keeps all 3 original entries plus the new one", async () => {
     const res = await postHistory(makeRecord("rec-new"));
     expect(res.status).toBe(201);
@@ -657,5 +662,48 @@ describe("Bug C5: atomic writes (temp file + rename)", () => {
     expect(res.status).toBe(200);
     expectAtomicWrite();
     expect(storedIds()).toEqual(["rec-2"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Windows: the target file can be briefly locked (antivirus, indexer, editor
+// preview), making rename fail with EPERM/EBUSY/EACCES.
+// ---------------------------------------------------------------------------
+
+function lockedError(code: string) {
+  return Object.assign(new Error(`${code}: operation not permitted, rename`), {
+    code,
+  });
+}
+
+function tempFilesLeft() {
+  return [...memFs.keys()].filter((key) => key.endsWith(".tmp"));
+}
+
+describe("Windows file locks on the history file", () => {
+  beforeEach(() => {
+    seedTwo();
+  });
+
+  it("retries a briefly locked rename and saves the record", async () => {
+    fsMock.rename
+      .mockRejectedValueOnce(lockedError("EPERM"))
+      .mockRejectedValueOnce(lockedError("EBUSY"));
+
+    const res = await postHistory(makeRecord("rec-new"));
+
+    expect(res.status).toBe(201);
+    expect(storedIds()).toEqual(["rec-1", "rec-2", "rec-new"]);
+    expect(tempFilesLeft()).toEqual([]);
+  });
+
+  it("gives up on a persistent lock with 500, keeps the original and removes the temp file", async () => {
+    fsMock.rename.mockRejectedValue(lockedError("EPERM"));
+
+    const res = await postHistory(makeRecord("rec-new"));
+
+    expect(res.status).toBe(500);
+    expect(memFs.get(HISTORY_FILE)).toBe(seededSnapshot);
+    expect(tempFilesLeft()).toEqual([]);
   });
 });

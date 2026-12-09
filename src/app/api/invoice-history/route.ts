@@ -14,8 +14,12 @@ export async function GET(req: Request) {
   if (notAllowed) return notAllowed;
 
   try {
-    const records = await listHistoryRecords();
-    return NextResponse.json(records);
+    const { records, hiddenCount } = await listHistoryRecords();
+    // Saved invoices that no longer match the invoice format are kept on disk
+    // but not listed; the UI uses this count to say so.
+    return NextResponse.json(records, {
+      headers: { "X-Hidden-Records": String(hiddenCount) },
+    });
   } catch (error) {
     console.error("[invoice-history] GET error:", error);
     return NextResponse.json(

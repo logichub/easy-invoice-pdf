@@ -13,6 +13,7 @@ interface UseInvoiceHistoryOptions {
 /** Client side of the local invoice history (`/api/invoice-history`). */
 export function useInvoiceHistory({ isMobile }: UseInvoiceHistoryOptions) {
   const [records, setRecords] = useState<InvoiceHistoryRecord[]>([]);
+  const [hiddenCount, setHiddenCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   // A ref as well as state, so a fast double-click is blocked before React re-renders
@@ -28,6 +29,9 @@ export function useInvoiceHistory({ isMobile }: UseInvoiceHistoryOptions) {
         throw new Error(await readServerError(response));
       }
       setRecords((await response.json()) as InvoiceHistoryRecord[]);
+      setHiddenCount(
+        Number(response.headers.get("X-Hidden-Records") ?? 0) || 0,
+      );
     } catch (error) {
       console.error("[useInvoiceHistory] fetchHistory error:", error);
       toast.error("Could not load saved invoices", {
@@ -70,7 +74,7 @@ export function useInvoiceHistory({ isMobile }: UseInvoiceHistoryOptions) {
           throw new Error(await readServerError(response));
         }
         setRecords((previous) => [...previous, record]);
-        toast.success("Invoice saved to history", {
+        toast.success("Added to saved invoices", {
           description: label,
           position: toastPosition,
           duration: 3000,
@@ -101,7 +105,7 @@ export function useInvoiceHistory({ isMobile }: UseInvoiceHistoryOptions) {
           throw new Error(await readServerError(response));
         }
         setRecords((previous) => previous.filter((record) => record.id !== id));
-        toast.success("Invoice removed from history", {
+        toast.success("Removed from saved invoices", {
           position: toastPosition,
           duration: 3000,
         });
@@ -119,6 +123,7 @@ export function useInvoiceHistory({ isMobile }: UseInvoiceHistoryOptions) {
 
   return {
     records,
+    hiddenCount,
     isLoading,
     isSaving,
     fetchHistory,

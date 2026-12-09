@@ -3,7 +3,6 @@
 import { useState, type RefObject } from "react";
 import { toast } from "sonner";
 
-import { useInvoicePdfInstance } from "@/app/(main)/(app)/contexts/invoice-pdf-instance-context";
 import type { InvoiceData } from "@/app/schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { getCurrentInvoice, isSameInvoice } from "./current-invoice";
+import { getCurrentInvoice } from "./current-invoice";
+import { renderInvoicePdfBlob } from "./render-invoice-pdf-blob";
 import { readServerError } from "./use-invoice-history";
 
 interface SendInvoiceEmailDialogProps {
@@ -29,8 +29,9 @@ interface SendInvoiceEmailDialogProps {
 }
 
 /**
- * Emails the invoice PDF the page already rendered (the same file as the download)
- * through the local-only `/api/send-invoice-email` route.
+ * Emails the invoice as a PDF attachment through the local-only
+ * `/api/send-invoice-email` route. The PDF is rendered from the form at the moment
+ * of sending, with the same templates as the preview and the download.
  */
 export function SendInvoiceEmailDialog({
   open,
@@ -45,7 +46,7 @@ export function SendInvoiceEmailDialog({
         <DialogHeader>
           <DialogTitle>Email invoice</DialogTitle>
           <DialogDescription>
-            Sends the PDF shown in the preview, from your Resend address.
+            Sends the invoice in the editor as a PDF attachment.
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while the dialog is open, so the recipient starts from the
@@ -74,9 +75,14 @@ function SendInvoiceEmailForm({
   currentInvoiceFormDataRef,
   isMobile,
 }: SendInvoiceEmailFormProps) {
-  const pdf = useInvoicePdfInstance();
+  // From the live form: the committed invoice lags it by the form's debounce,
+  // so a buyer changed a moment ago would otherwise prefill the old address
   const [recipientEmail, setRecipientEmail] = useState(
-    () => invoiceDataState.buyer.email ?? "",
+    () =>
+      getCurrentInvoice({ currentInvoiceFormDataRef, invoiceDataState })?.buyer
+        .email ??
+      invoiceDataState.buyer.email ??
+      "",
   );
   const [isSending, setIsSending] = useState(false);
 
@@ -98,33 +104,18 @@ function SendInvoiceEmailForm({
       return;
     }
 
-    // The PDF is rendered from the committed invoice: only send it once it matches
-    // the form, so the attachment is exactly what is on screen.
-    const isPdfCurrent =
-      isSameInvoice({ current: currentInvoice, committed: invoiceDataState }) &&
-      !pdf.loading &&
-      !pdf.error &&
-      pdf.blob !== null;
-
-    if (!isPdfCurrent || !pdf.blob) {
-      toast.info("The PDF is still updating", {
-        id: "send-invoice-pdf-updating-toast",
-        description: "Try again in a moment.",
-        position: toastPosition,
-        duration: 4000,
-      });
-      return;
-    }
-
     setIsSending(true);
     try {
+      // Rendered now, from exactly what is in the form
+      const pdfBlob = await renderInvoicePdfBlob(currentInvoice);
+
       const response = await fetch("/api/send-invoice-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           invoiceData: currentInvoice,
           recipientEmail: recipientEmail.trim(),
-          pdfBase64: await blobToBase64(pdf.blob),
+          pdfBase64: await blobToBase64(pdfBlob),
         }),
       });
 

@@ -65,12 +65,49 @@ async function readRawEntries(): Promise<unknown[]> {
   return parsed as unknown[];
 }
 
+/** Errors Windows raises while another process briefly holds the file open. */
+const TRANSIENT_LOCK_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+const RENAME_ATTEMPTS = 5;
+
 async function writeRawEntriesAtomically(entries: unknown[]): Promise<void> {
   await fs.mkdir(dirname(HISTORY_FILE), { recursive: true });
 
   const tempFile = `${HISTORY_FILE}.${process.pid}.${Date.now()}.tmp`;
   await fs.writeFile(tempFile, JSON.stringify(entries, null, 2), "utf8");
-  await fs.rename(tempFile, HISTORY_FILE);
+
+  try {
+    await renameWithRetry({ from: tempFile, to: HISTORY_FILE });
+  } catch (error) {
+    // The history file itself is untouched; do not leave the temp copy behind
+    await fs.unlink(tempFile).catch(() => undefined);
+    throw error;
+  }
+}
+
+interface RenameWithRetryOptions {
+  from: string;
+  to: string;
+}
+
+/**
+ * On Windows, replacing a file fails while antivirus, the search indexer or an
+ * editor has it open for a moment. Retry briefly before giving up.
+ */
+async function renameWithRetry({ from, to }: RenameWithRetryOptions) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (attempt >= RENAME_ATTEMPTS || !TRANSIENT_LOCK_CODES.has(code)) {
+        throw error;
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50 * attempt);
+      });
+    }
+  }
 }
 
 /*
@@ -97,8 +134,15 @@ function entryId(entry: unknown): string | undefined {
   return undefined;
 }
 
+interface HistoryListing {
+  /** Records that match the current invoice schema. */
+  records: InvoiceHistoryRecord[];
+  /** Saved entries that no longer match it: hidden from the list, kept on disk. */
+  hiddenCount: number;
+}
+
 /** Records that match the current schema; invalid entries are skipped (and kept on disk). */
-export function listHistoryRecords(): Promise<InvoiceHistoryRecord[]> {
+export function listHistoryRecords(): Promise<HistoryListing> {
   return runExclusive(async () => {
     const entries = await readRawEntries();
     const records: InvoiceHistoryRecord[] = [];
@@ -119,7 +163,7 @@ export function listHistoryRecords(): Promise<InvoiceHistoryRecord[]> {
       );
     }
 
-    return records;
+    return { records, hiddenCount: skipped };
   });
 }
 

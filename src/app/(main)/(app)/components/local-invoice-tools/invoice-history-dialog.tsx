@@ -1,7 +1,7 @@
 "use client";
 
 import dayjs from "dayjs";
-import { FolderOpenIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { InvoiceData } from "@/app/schema";
@@ -29,6 +29,8 @@ interface InvoiceHistoryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   records: InvoiceHistoryRecord[];
+  /** Saved invoices that no longer match the invoice format (kept on disk, not listed). */
+  hiddenCount: number;
   isLoading: boolean;
   onFetchHistory: () => Promise<void>;
   onLoad: (invoiceData: InvoiceData) => void;
@@ -40,13 +42,16 @@ export function InvoiceHistoryDialog({
   open,
   onOpenChange,
   records,
+  hiddenCount,
   isLoading,
   onFetchHistory,
   onLoad,
   onDelete,
 }: InvoiceHistoryDialogProps) {
-  // Deleting is permanent, so it waits for a confirmation
+  // Deleting is permanent and opening replaces the editor, so both ask first
   const [recordPendingDelete, setRecordPendingDelete] =
+    useState<InvoiceHistoryRecord | null>(null);
+  const [recordPendingOpen, setRecordPendingOpen] =
     useState<InvoiceHistoryRecord | null>(null);
 
   useEffect(() => {
@@ -68,8 +73,8 @@ export function InvoiceHistoryDialog({
             <p className="py-8 text-center text-sm text-slate-500">Loading…</p>
           ) : records.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
-              No saved invoices yet. Use &ldquo;Save to history&rdquo; to keep
-              the current one.
+              No saved invoices yet. Use &ldquo;Save invoice&rdquo; to keep the
+              one in the editor.
             </p>
           ) : (
             <ul className="-mx-2 flex-1 divide-y divide-slate-100 overflow-y-auto">
@@ -88,16 +93,12 @@ export function InvoiceHistoryDialog({
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Load ${record.label}`}
-                      title="Load into the form"
-                      onClick={() => {
-                        onLoad(record.invoiceData);
-                        onOpenChange(false);
-                      }}
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Open ${record.label}`}
+                      onClick={() => setRecordPendingOpen(record)}
                     >
-                      <FolderOpenIcon className="size-4" />
+                      Open
                     </Button>
                     <Button
                       variant="ghost"
@@ -114,8 +115,50 @@ export function InvoiceHistoryDialog({
               ))}
             </ul>
           )}
+
+          {hiddenCount > 0 ? (
+            <p className="text-xs text-slate-500">
+              {hiddenCount === 1
+                ? "1 saved invoice is not listed because it no longer matches the invoice format. It is still kept in data/invoice-history.json."
+                : `${hiddenCount} saved invoices are not listed because they no longer match the invoice format. They are still kept in data/invoice-history.json.`}
+            </p>
+          ) : null}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={recordPendingOpen !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setRecordPendingOpen(null);
+          }
+        }}
+      >
+        <AlertDialogContent data-testid="confirm-open-history-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Open this saved invoice?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-semibold">{recordPendingOpen?.label}</span>{" "}
+              will replace the invoice in the editor. Save the current one first
+              if you want to keep it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (recordPendingOpen) {
+                  onLoad(recordPendingOpen.invoiceData);
+                  onOpenChange(false);
+                }
+                setRecordPendingOpen(null);
+              }}
+            >
+              Open invoice
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={recordPendingDelete !== null}

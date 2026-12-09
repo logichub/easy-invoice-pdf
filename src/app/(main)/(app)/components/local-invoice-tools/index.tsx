@@ -95,7 +95,7 @@ export function LocalInvoiceTools({
         disabled={history.isSaving}
       >
         <SaveIcon className="mr-1.5 size-3.5" aria-hidden="true" />
-        {history.isSaving ? "Saving…" : "Save to history"}
+        {history.isSaving ? "Saving…" : "Save invoice"}
       </Button>
       <Button
         variant="outline"
@@ -117,6 +117,7 @@ export function LocalInvoiceTools({
         open={isHistoryDialogOpen}
         onOpenChange={setIsHistoryDialogOpen}
         records={history.records}
+        hiddenCount={history.hiddenCount}
         isLoading={history.isLoading}
         onFetchHistory={history.fetchHistory}
         onLoad={handleLoadInvoice}
