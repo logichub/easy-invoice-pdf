@@ -1,11 +1,25 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import * as z from "zod";
 
+/**
+ * LogicHub: sender for /api/send-invoice-email. Accepts a bare address
+ * ("you@example.com") or the display-name form Resend also accepts
+ * ("Your Name <you@example.com>").
+ */
+function isEmailWithOptionalName(value: string) {
+  const namedMatch = /^[^<>]*<([^<>]+)>$/.exec(value.trim());
+  const address = (namedMatch?.[1] ?? value).trim();
+  return z.email().safeParse(address).success;
+}
+
 export const env = createEnv({
   server: {
     AUTH_TOKEN: z.string(),
 
     RESEND_API_KEY: z.string(),
+    RESEND_FROM_EMAIL: z.string().refine(isEmailWithOptionalName, {
+      message: 'Expected "you@example.com" or "Your Name <you@example.com>"',
+    }),
 
     UPSTASH_REDIS_REST_URL: z.string(),
     UPSTASH_REDIS_REST_TOKEN: z.string(),
@@ -51,6 +65,7 @@ export const env = createEnv({
     AUTH_TOKEN: process.env.AUTH_TOKEN,
 
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
 
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
