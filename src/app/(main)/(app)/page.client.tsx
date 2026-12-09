@@ -43,6 +43,7 @@ import {
 } from "@/utils/url-compression";
 
 import { InvoiceClientPage } from "./components";
+import { LocalInvoiceTools } from "./components/local-invoice-tools";
 import { getCannotShareInvoiceReason } from "./components/share-invoice-button";
 import { useInAppBrowserNotice } from "./hooks/use-in-app-browser-notice";
 import { generateQrCodeDataUrl } from "./utils/generate-qr-code-data-url";
@@ -157,6 +158,10 @@ export function AppPageClient({
   const currentInvoiceFormDataRef = useRef<(() => InvoiceData | null) | null>(
     null,
   );
+
+  // LogicHub: bumped when a saved invoice is loaded, to remount the form with it
+  // (react-hook-form only reads its default values on mount)
+  const [loadedInvoiceVersion, setLoadedInvoiceVersion] = useState(0);
 
   // Refs to track original URL invoice data
   const originalUrlInvoiceDataRef = useRef<InvoiceData | null>(null);
@@ -892,8 +897,18 @@ export function AppPageClient({
               isMobile={isMobile}
               isSharedInvoice={isViewingSharedInvoice}
             />
+            <LocalInvoiceTools
+              invoiceDataState={invoiceDataState}
+              currentInvoiceFormDataRef={currentInvoiceFormDataRef}
+              isMobile={isMobile}
+              onLoadInvoice={(invoiceData) => {
+                handleInvoiceDataChange(invoiceData);
+                setLoadedInvoiceVersion((version) => version + 1);
+              }}
+            />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <InvoiceClientPage
+                key={loadedInvoiceVersion}
                 invoiceDataState={invoiceDataState}
                 handleInvoiceDataChange={handleInvoiceDataChange}
                 handleShareInvoice={handleShareInvoice}
