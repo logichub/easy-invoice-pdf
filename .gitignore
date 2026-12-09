@@ -62,3 +62,5 @@ messages/en.d.json.ts
 
 .github/workflows/.secrets
 .trigger
+# LogicHub: local invoice history (real invoices, never commit)
+/data/
